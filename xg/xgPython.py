@@ -204,9 +204,9 @@ class XGDialect_xgPython(XGDialect):
             self.xgPython_ver = (0, 0)
 
         def types(*names):
-            return set(
-                getattr(self.dbapi, name, None) for name in names
-            ).difference([None])
+            # DB-API type objects support equality but need not be hashable.
+            values = (getattr(self.dbapi, name, None) for name in names)
+            return tuple(value for value in values if value is not None)
 
         #self.exclude_setinputsizes = types(*(exclude_setinputsizes or ()))
         self._xgPython_string_types = types("STRING", "UNICODE",
@@ -241,7 +241,15 @@ class XGDialect_xgPython(XGDialect):
         self.trace_process('XGDialect_xgPython', 'connect', *cargs, **cparams)
         
         try:
+            autocommit = cparams.get('autoCommit', self.autocommit)
             conn = self.dbapi.connect(*cargs, **cparams)
+            # Use the public connection API on both drivers. The pure-Python
+            # driver does not interpret the legacy autoCommit connect keyword.
+            try:
+                conn.autocommit(autocommit)
+            except Exception:
+                conn.close()
+                raise
             
             # self.encoding = self.get_conn_local_code(conn)
             # 

@@ -126,6 +126,10 @@ class _XGDate(sqltypes.Date):
         return process
 
 
+def _is_legacy_lob(dialect, value):
+    return isinstance(value, getattr(dialect.dbapi, 'LOB', ()))
+
+
 class _LOBMixin(object):
     def result_processor(self, dialect, coltype):
         if not dialect.auto_convert_lobs:
@@ -133,7 +137,7 @@ class _LOBMixin(object):
 
         def process(value):
             if value is not None:
-                if isinstance(value, dialect.dbapi.LOB):
+                if _is_legacy_lob(dialect, value):
                     return value.read()
                 else:
                     return value
@@ -209,7 +213,7 @@ class IMAGE(sqltypes.TypeEngine):
     def result_processor(self, dialect, coltype):
         def process(value):
             if value is not None:
-                if isinstance(value, dialect.dbapi.LOB):
+                if _is_legacy_lob(dialect, value):
                     return value.read()
                 else:
                     return value
@@ -277,10 +281,7 @@ class XGBINARY(sqltypes.BINARY):
 
     def bind_processor(self, dialect):
         def process(value):
-            if isinstance(value, dialect.dbapi.LOB):
-                return value.read()
-            
-            if type(value) is dialect.dbapi.LOB:
+            if _is_legacy_lob(dialect, value):
                 return value.read()
             
             if type(value) is bytes:
@@ -296,10 +297,9 @@ class _XGBinary(sqltypes._Binary):
 
     def bind_processor(self, dialect):
         def process(value):
-            if isinstance(value, dialect.dbapi.LOB):
-                return value.read()
-            
-            if type(value) is dialect.dbapi.LOB:
+            if value is None:
+                return None
+            if _is_legacy_lob(dialect, value):
                 return value.read()
             
             if type(value) is bytes:
@@ -313,11 +313,10 @@ class _XGBinary(sqltypes._Binary):
                 return None
     
         def process(value):
-            if isinstance(value, dialect.dbapi.LOB):
+            if value is None:
+                return None
+            if _is_legacy_lob(dialect, value):
                 return value.read()  
-            
-            if type(value) is dialect.dbapi.LOB:
-                return value.read()
             
             if type(value) is bytes:
                 return bytes(value)
